@@ -1,0 +1,61 @@
+:root {
+  /* Core Ignitia palette */
+  --day-top: #f3d9a4;
+  --day-mid: #f7c77a;
+  --day-bot: #f2b45e;
+
+  --sunset-top: #f08a4b;
+  --sunset-mid: #d4604f;
+  --sunset-bot: #7a4a72;
+
+  --night-top: #0c1030;
+  --night-mid: #151a45;
+  --night-bot: #2a2350;
+
+  --paper: #fbf3e2;
+  --paper-warm: #f4e8cf;
+  --ink: #2b2326;
+  --ink-muted: #524549;
+  --gold: #e8c27a;
+
+  /* Scroll-interpolated live tokens (updated by themeInterpolator.js) */
+  --sky-top: #f3d9a4;
+  --sky-mid: #f7c77a;
+  --sky-bot: #f2b45e;
+  --sun-color: #fff3c4;
+  --sun-y: 0;
+  --stars-opacity: 0;
+
+  --fg: #2b2326;
+  --fg-muted: #4b3d41;
+  --nav-bg: rgba(251, 243, 226, 0.86);
+  --nav-border: rgba(43, 35, 38, 0.16);
+  --panel-bg: rgba(251, 243, 226, 0.93);
+  --panel-fg: #2b2326;
+  --panel-border: rgba(43, 35, 38, 0.15);
+  --btn-bg: #2b2326;
+  --btn-fg: #fbf3e2;
+  --btn-hover: #423539;
+  --accent: #a64b2a;
+  --hero-scrim: rgba(251, 243, 226, 0);
+
+  /* Typography */
+  --font-head: 'Unbounded', 'Arial Black', system-ui, sans-serif;
+  --font-body: 'DM Sans', system-ui, -apple-system, sans-serif;
+
+  /* Layout */
+  --max-w: 1180px;
+  --nav-h: 72px;
+  --radius-sm: 8px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+
+  /* Layers */
+  --z-canvas: 0;
+  --z-main: 10;
+  --z-nav: 40;
+  --z-cta: 45;
+  --z-wipe: 60;
+  --z-preloader: 90;
+  --z-skip: 100;
+}
