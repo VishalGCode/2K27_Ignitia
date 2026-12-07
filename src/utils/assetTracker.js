@@ -48,19 +48,23 @@ export function trackInitialAssets(onProgress, onComplete, { scenePromise } = {}
   Promise.race([
     fontReady,
     new Promise((resolve) => setTimeout(resolve, 1400)),
-  ]).then(() => {
-    completed.fonts = true;
-    emit();
-  });
+  ])
+    .catch(() => {})
+    .then(() => {
+      completed.fonts = true;
+      emit();
+    });
 
   // 3. Scene / WebGL chunk readiness
   Promise.race([
     scenePromise || Promise.resolve(),
     new Promise((resolve) => setTimeout(resolve, 1800)),
-  ]).then(() => {
-    completed.scene = true;
-    emit();
-  });
+  ])
+    .catch(() => {})
+    .then(() => {
+      completed.scene = true;
+      emit();
+    });
 
   return () => {
     cancelled = true;

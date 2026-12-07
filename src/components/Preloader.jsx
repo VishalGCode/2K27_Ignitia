@@ -6,6 +6,7 @@ export function Preloader({ targetProgress, isReady, reducedMotion, onDone }) {
   const [curtainOpen, setCurtainOpen] = useState(false);
   const [unmounted, setUnmounted] = useState(false);
   const rafRef = useRef(0);
+  const doneTimeoutRef = useRef(0);
   const currentRef = useRef(0);
   const startTimeRef = useRef(0);
 
@@ -14,10 +15,15 @@ export function Preloader({ targetProgress, isReady, reducedMotion, onDone }) {
     startTimeRef.current = performance.now();
     return () => {
       document.body.classList.remove('is-preloading');
+      if (doneTimeoutRef.current) {
+        window.clearTimeout(doneTimeoutRef.current);
+      }
     };
   }, []);
 
   useEffect(() => {
+    if (unmounted) return undefined;
+
     if (reducedMotion && isReady) {
       const startTimer = window.setTimeout(() => {
         setDisplayCount(100);
@@ -48,7 +54,7 @@ export function Preloader({ targetProgress, isReady, reducedMotion, onDone }) {
       if (rounded >= 100 && isReady) {
         setCurtainOpen(true);
         document.body.classList.remove('is-preloading');
-        window.setTimeout(() => {
+        doneTimeoutRef.current = window.setTimeout(() => {
           setUnmounted(true);
           onDone?.();
         }, 950);
@@ -62,7 +68,7 @@ export function Preloader({ targetProgress, isReady, reducedMotion, onDone }) {
     return () => {
       if (rafRef.current) window.cancelAnimationFrame(rafRef.current);
     };
-  }, [targetProgress, isReady, reducedMotion, onDone]);
+  }, [targetProgress, isReady, reducedMotion, unmounted, onDone]);
 
   if (unmounted) return null;
 

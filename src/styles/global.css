@@ -345,6 +345,12 @@ h3,
   }
 }
 
+@media (min-width: 981px) {
+  .mobile-drawer {
+    display: none;
+  }
+}
+
 /* Sticky Register Now CTA */
 .sticky-register {
   position: fixed;

@@ -22,6 +22,7 @@ const FAQ = lazy(() => import('./pages/FAQ.jsx'));
 
 function AppShell() {
   const [manualStatic, setManualStatic] = useState(null);
+  const [webglFailed, setWebglFailed] = useState(false);
   const [caps, setCaps] = useState(() => getDeviceCapabilities(null));
   const [loadProgress, setLoadProgress] = useState(0);
   const [assetsReady, setAssetsReady] = useState(false);
@@ -33,7 +34,7 @@ function AppShell() {
   const isWipingRef = useRef(false);
 
   // Desktop-only Lenis smooth scroll synced with GSAP ScrollTrigger
-  useLenis(!caps.lightweight && !caps.mobile);
+  const { scrollTo } = useLenis(!caps.lightweight && !caps.mobile);
 
   useEffect(() => {
     const updateCaps = () => setCaps(getDeviceCapabilities(manualStatic));
@@ -56,20 +57,33 @@ function AppShell() {
     let active = true;
     let sceneReadyPromise = Promise.resolve();
 
-    if (caps.useWebGL && canvasHostRef.current) {
-      sceneReadyPromise = import('./webgl/SceneManager.js').then(({ SceneManager }) => {
-        if (!active || !canvasHostRef.current) return;
-        const manager = new SceneManager(canvasHostRef.current, {
-          reducedMotion: caps.reducedMotion,
-        });
-        sceneRef.current = manager;
-        return manager.init().then(() => {
+    const useWebGL = caps.useWebGL && !webglFailed;
+
+    if (useWebGL && canvasHostRef.current) {
+      sceneReadyPromise = import('./webgl/SceneManager.js')
+        .then(({ SceneManager }) => {
+          if (!active || !canvasHostRef.current) return;
+          const manager = new SceneManager(canvasHostRef.current, {
+            reducedMotion: caps.reducedMotion,
+          });
+          sceneRef.current = manager;
+          return manager.init().then(() => {
+            if (active) {
+              manager.setProgress(scrollProgressRef.current);
+              setSceneApi(manager);
+            }
+          });
+        })
+        .catch(() => {
+          if (sceneRef.current) {
+            sceneRef.current.dispose();
+            sceneRef.current = null;
+          }
           if (active) {
-            manager.setProgress(scrollProgressRef.current);
-            setSceneApi(manager);
+            setSceneApi(null);
+            setWebglFailed(true);
           }
         });
-      });
     } else if (sceneRef.current) {
       sceneRef.current.dispose();
       sceneRef.current = null;
@@ -93,7 +107,7 @@ function AppShell() {
       }
       setSceneApi(null);
     };
-  }, [caps.useWebGL, caps.reducedMotion]);
+  }, [caps.useWebGL, caps.reducedMotion, webglFailed]);
 
   const syncScrollProgress = useCallback(() => {
     if (isWipingRef.current) return;
@@ -157,7 +171,7 @@ function AppShell() {
         reducedMotion={caps.reducedMotion || caps.lightweight}
       />
 
-      {caps.useWebGL ? (
+      {caps.useWebGL && !webglFailed ? (
         <div ref={canvasHostRef} className="sky-canvas-host" aria-hidden="true" />
       ) : (
         <div className="sky-fallback" aria-hidden="true">
@@ -173,6 +187,7 @@ function AppShell() {
           <PageTransition
             reducedMotion={caps.reducedMotion || caps.lightweight}
             onWipeStateChange={handleWipeStateChange}
+            scrollTo={scrollTo}
           >
             {(displayLocation) => (
               <Suspense
@@ -190,6 +205,7 @@ function AppShell() {
                         sceneApi={sceneApi}
                         isLightweight={caps.lightweight}
                         isMobile={caps.mobile}
+                        scrollTo={scrollTo}
                       />
                     }
                   />
@@ -208,6 +224,7 @@ function AppShell() {
                         sceneApi={sceneApi}
                         isLightweight={caps.lightweight}
                         isMobile={caps.mobile}
+                        scrollTo={scrollTo}
                       />
                     }
                   />
@@ -217,7 +234,7 @@ function AppShell() {
           </PageTransition>
         </main>
 
-        <Footer />
+        <Footer scrollTo={scrollTo} />
       </div>
 
       <StickyRegisterCta disabled={caps.lightweight} />
@@ -227,7 +244,7 @@ function AppShell() {
 
 export default function App() {
   return (
-    <BrowserRouter>
+    <BrowserRouter basename={import.meta.env.BASE_URL}>
       <AppShell />
     </BrowserRouter>
   );

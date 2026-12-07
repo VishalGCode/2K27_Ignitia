@@ -5,7 +5,7 @@ import { SilkHero } from '../components/SilkHero.jsx';
 import { SplitHeading } from '../components/SplitHeading.jsx';
 import { FAQ_ITEMS, HOME_CHAPTERS, SITE_META } from '../data/content.js';
 
-export default function Home({ sceneApi, isLightweight, isMobile }) {
+export default function Home({ sceneApi, isLightweight, isMobile, scrollTo }) {
   return (
     <>
       <SilkHero sceneApi={sceneApi} isLightweight={isLightweight} />
@@ -37,7 +37,7 @@ export default function Home({ sceneApi, isLightweight, isMobile }) {
         </div>
       </section>
 
-      <EventsBook sceneApi={sceneApi} isLightweight={isLightweight} isMobile={isMobile} />
+      <EventsBook sceneApi={sceneApi} isLightweight={isLightweight} isMobile={isMobile} scrollTo={scrollTo} />
 
       <section className="page-section" aria-labelledby="home-faq-heading">
         <div className="container">

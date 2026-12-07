@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 
 /**
  * Integrates Lenis smooth scroll synced with GSAP ScrollTrigger on desktop
@@ -61,5 +61,16 @@ export function useLenis(enabled) {
     };
   }, [enabled]);
 
-  return lenisRef;
+  const scrollTo = useCallback((target, { immediate = false } = {}) => {
+    if (lenisRef.current) {
+      lenisRef.current.scrollTo(target, { immediate });
+    } else {
+      window.scrollTo({
+        top: target,
+        behavior: immediate ? 'auto' : 'smooth',
+      });
+    }
+  }, []);
+
+  return { lenisRef, scrollTo };
 }

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { EVENTS_BOOK_PAGES, SITE_META } from '../data/content.js';
 
-export function EventsBook({ sceneApi, isLightweight, isMobile }) {
+export function EventsBook({ sceneApi, isLightweight, isMobile, scrollTo }) {
   const totalLeaves = EVENTS_BOOK_PAGES.length; // Cover + 5 Events = 6 leaves
   const maxTurn = totalLeaves; // 0 = Front Cover, 1..5 = Events 01..05, 6 = Closed Back Cover
   const flatMode = isLightweight || isMobile;
@@ -92,6 +92,7 @@ export function EventsBook({ sceneApi, isLightweight, isMobile }) {
               });
             },
           });
+          ScrollTrigger.refresh();
         }, sectionRef);
       }
     );
@@ -108,7 +109,11 @@ export function EventsBook({ sceneApi, isLightweight, isMobile }) {
     const st = stRef.current;
     if (st) {
       const targetY = st.start + ((st.end - st.start) * clamped) / maxTurn;
-      window.scrollTo({ top: targetY, behavior: 'smooth' });
+      if (scrollTo) {
+        scrollTo(targetY);
+      } else {
+        window.scrollTo({ top: targetY, behavior: 'smooth' });
+      }
     } else {
       setActiveStep(clamped);
       setTurnProgress(clamped);

@@ -1,9 +1,13 @@
 import { Link } from 'react-router-dom';
 import { NAV_LINKS, SITE_META } from '../data/content.js';
 
-export function Footer() {
+export function Footer({ scrollTo }) {
   const scrollToTop = () => {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (scrollTo) {
+      scrollTo(0);
+    } else {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
   };
 
   return (

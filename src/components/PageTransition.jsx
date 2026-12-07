@@ -3,7 +3,7 @@ import { useLocation } from 'react-router-dom';
 import { SITE_META } from '../data/content.js';
 import { runRoutePageWipe } from '../webgl/transitions.js';
 
-export function PageTransition({ reducedMotion, onWipeStateChange, children }) {
+export function PageTransition({ reducedMotion, onWipeStateChange, scrollTo, children }) {
   const location = useLocation();
   const [displayLocation, setDisplayLocation] = useState(location);
   const wipeRef = useRef(null);
@@ -13,26 +13,31 @@ export function PageTransition({ reducedMotion, onWipeStateChange, children }) {
     if (location.pathname === activePathRef.current) return;
     activePathRef.current = location.pathname;
 
-    let cancelled = false;
+    const controller = new AbortController();
     onWipeStateChange?.(true);
 
     runRoutePageWipe(wipeRef.current, {
       reducedMotion,
+      signal: controller.signal,
       onSwap: () => {
-        if (cancelled) return;
+        if (controller.signal.aborted) return;
         setDisplayLocation(location);
-        window.scrollTo(0, 0);
+        if (scrollTo) {
+          scrollTo(0, { immediate: true });
+        } else {
+          window.scrollTo(0, 0);
+        }
       },
     }).then(() => {
-      if (!cancelled) {
+      if (!controller.signal.aborted) {
         onWipeStateChange?.(false);
       }
     });
 
     return () => {
-      cancelled = true;
+      controller.abort();
     };
-  }, [location, reducedMotion, onWipeStateChange]);
+  }, [location, reducedMotion, onWipeStateChange, scrollTo]);
 
   return (
     <>

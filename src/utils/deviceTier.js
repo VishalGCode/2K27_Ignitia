@@ -2,12 +2,19 @@
  * Detects device capability tier, WebGL2 availability, and reduced-motion preference.
  */
 
+let cachedWebGL2Support = null;
+
 export function hasWebGL2Support() {
   if (typeof window === 'undefined') return false;
+  if (cachedWebGL2Support !== null) return cachedWebGL2Support;
   try {
     const canvas = document.createElement('canvas');
-    return Boolean(window.WebGL2RenderingContext && canvas.getContext('webgl2'));
+    const gl = window.WebGL2RenderingContext ? canvas.getContext('webgl2') : null;
+    cachedWebGL2Support = Boolean(gl);
+    gl?.getExtension('WEBGL_lose_context')?.loseContext();
+    return cachedWebGL2Support;
   } catch {
+    cachedWebGL2Support = false;
     return false;
   }
 }

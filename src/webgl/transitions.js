@@ -3,13 +3,16 @@
  * Keeps the WebGL sky's current uProgress intact while playing a tactile GSAP page-turn wipe.
  */
 
-export async function runRoutePageWipe(overlayEl, { reducedMotion = false, onSwap } = {}) {
+export async function runRoutePageWipe(overlayEl, { reducedMotion = false, onSwap, signal } = {}) {
   if (!overlayEl || reducedMotion) {
-    onSwap?.();
+    if (!signal?.aborted) onSwap?.();
     return;
   }
 
   const { gsap } = await import('gsap');
+  if (signal?.aborted) return;
+
+  gsap.killTweensOf(overlayEl);
 
   return new Promise((resolve) => {
     const tl = gsap.timeline({
@@ -18,6 +21,19 @@ export async function runRoutePageWipe(overlayEl, { reducedMotion = false, onSwa
         resolve();
       },
     });
+
+    if (signal) {
+      const onAbort = () => {
+        tl.kill();
+        gsap.set(overlayEl, { clearProps: 'transform,opacity', display: 'none' });
+        resolve();
+      };
+      if (signal.aborted) {
+        onAbort();
+        return;
+      }
+      signal.addEventListener('abort', onAbort, { once: true });
+    }
 
     tl.set(overlayEl, {
       display: 'flex',
@@ -32,7 +48,7 @@ export async function runRoutePageWipe(overlayEl, { reducedMotion = false, onSwa
         ease: 'power2.inOut',
       })
       .call(() => {
-        onSwap?.();
+        if (!signal?.aborted) onSwap?.();
       })
       .to(overlayEl, {
         rotateY: -92,
