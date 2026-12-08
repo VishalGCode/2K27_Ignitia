@@ -291,9 +291,8 @@ export function createApp({ dbPath, serveStatic = true } = {}) {
   if (serveStatic) {
     const distDir = path.resolve('dist');
     if (fs.existsSync(distDir)) {
-      app.use('/ignitia', express.static(distDir));
-      app.get('/', (req, res) => res.redirect('/ignitia/'));
-      app.get(/^\/ignitia(\/.*)?$/, (req, res) => {
+      app.use(express.static(distDir));
+      app.get(/^(?!\/api(?:\/|$)).*$/, (req, res) => {
         res.sendFile(path.join(distDir, 'index.html'));
       });
     }

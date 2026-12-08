@@ -2,10 +2,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
+const DEFAULT_DB_PATH = process.env.VERCEL
+  ? '/tmp/ignitia.db'
+  : path.resolve('server/data/ignitia.db');
+
 /**
  * Opens and initializes the SQLite database for Ignitia registrations and contact messages.
  */
-export function openDatabase(dbPath = path.resolve('server/data/ignitia.db')) {
+export function openDatabase(dbPath = DEFAULT_DB_PATH) {
   if (dbPath !== ':memory:') {
     fs.mkdirSync(path.dirname(dbPath), { recursive: true });
   }
