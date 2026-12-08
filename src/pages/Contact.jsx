@@ -1,12 +1,39 @@
 import { useState } from 'react';
 import { CONTACT_CONTENT } from '../data/content.js';
+import { apiRequest } from '../utils/api.js';
 
 export default function Contact() {
-  const [submitted, setSubmitted] = useState(false);
+  const [form, setForm] = useState({
+    name: '',
+    email: '',
+    subject: 'General Inquiry',
+    message: '',
+  });
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState('');
+  const [inquiry, setInquiry] = useState(null);
 
-  const handleSubmit = (e) => {
+  const handleChange = (e) => {
+    const { name, value } = e.target;
+    setForm((prev) => ({ ...prev, [name]: value }));
+  };
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    setSubmitted(true);
+    setSubmitting(true);
+    setError('');
+    try {
+      const data = await apiRequest('/api/contact', {
+        method: 'POST',
+        body: JSON.stringify(form),
+      });
+      setInquiry(data.inquiry);
+      setForm({ name: '', email: '', subject: 'General Inquiry', message: '' });
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -35,27 +62,81 @@ export default function Contact() {
 
         <div className="paper-card">
           <h2 style={{ fontSize: '1.35rem', marginBottom: '16px' }}>Send a Note</h2>
-          {submitted ? (
-            <p role="status">
-              Message recorded locally for preview. Connect your backend endpoint or email handler before launch.
-            </p>
+          {inquiry ? (
+            <div className="confirmation-box" role="status">
+              <span className="eyebrow">Ticket {inquiry.ticketId}</span>
+              <p style={{ marginTop: '12px' }}>
+                Thank you, <strong>{inquiry.name}</strong>. Your message has been logged with the PSIT organizing desk.
+              </p>
+              <div style={{ marginTop: '16px' }}>
+                <button type="button" className="btn btn--ink" onClick={() => setInquiry(null)}>
+                  Send Another Note
+                </button>
+              </div>
+            </div>
           ) : (
             <form className="form-grid" onSubmit={handleSubmit}>
+              {error && (
+                <div className="form-alert" role="alert">
+                  {error}
+                </div>
+              )}
+
               <div className="field">
                 <label htmlFor="contact-name">Name</label>
-                <input id="contact-name" name="name" type="text" required placeholder="[YOUR_NAME]" />
+                <input
+                  id="contact-name"
+                  name="name"
+                  type="text"
+                  required
+                  value={form.name}
+                  onChange={handleChange}
+                  placeholder="Enter your name"
+                />
               </div>
+
               <div className="field">
                 <label htmlFor="contact-email">Email</label>
-                <input id="contact-email" name="email" type="email" required placeholder="[YOUR_EMAIL]" />
+                <input
+                  id="contact-email"
+                  name="email"
+                  type="email"
+                  required
+                  value={form.email}
+                  onChange={handleChange}
+                  placeholder="you@example.com"
+                />
               </div>
+
+              <div className="field">
+                <label htmlFor="contact-subject">Subject</label>
+                <input
+                  id="contact-subject"
+                  name="subject"
+                  type="text"
+                  value={form.subject}
+                  onChange={handleChange}
+                  placeholder="Sponsorship, Workshop, or General Query"
+                />
+              </div>
+
               <div className="field">
                 <label htmlFor="contact-msg">Message</label>
-                <textarea id="contact-msg" name="message" rows="4" required placeholder="[YOUR_MESSAGE]" />
+                <textarea
+                  id="contact-msg"
+                  name="message"
+                  rows="4"
+                  required
+                  minLength={10}
+                  value={form.message}
+                  onChange={handleChange}
+                  placeholder="Write your message for the Ignitia PSIT team"
+                />
               </div>
+
               <div>
-                <button type="submit" className="btn btn--ink">
-                  Send Message
+                <button type="submit" className="btn btn--ink" disabled={submitting}>
+                  {submitting ? 'Sending…' : 'Send Message'}
                 </button>
               </div>
             </form>

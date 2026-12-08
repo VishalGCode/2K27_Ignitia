@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { EventsBook } from '../components/EventsBook.jsx';
 import { FaqAccordion } from '../components/FaqAccordion.jsx';
+import { MerchCloset } from '../components/MerchCloset.jsx';
 import { SilkHero } from '../components/SilkHero.jsx';
 import { SplitHeading } from '../components/SplitHeading.jsx';
 import { FAQ_ITEMS, HOME_CHAPTERS, SITE_META } from '../data/content.js';
@@ -38,6 +39,8 @@ export default function Home({ sceneApi, isLightweight, isMobile, scrollTo }) {
       </section>
 
       <EventsBook sceneApi={sceneApi} isLightweight={isLightweight} isMobile={isMobile} scrollTo={scrollTo} />
+
+      <MerchCloset isLightweight={isLightweight} />
 
       <section className="page-section" aria-labelledby="home-faq-heading">
         <div className="container">

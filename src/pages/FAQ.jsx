@@ -9,7 +9,7 @@ export default function FAQ() {
           <span className="eyebrow">Index · FAQ</span>
           <h1>Frequently Asked</h1>
           <p className="page-header__intro">
-            [FAQ_INTRO — Essential details on dates, participation, and logistics at [VENUE].]
+            Essential details on schedules, participation, passes, and logistics at PSIT for 27 Feb 2K27.
           </p>
         </header>
 

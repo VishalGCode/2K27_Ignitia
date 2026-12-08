@@ -37,24 +37,30 @@ export async function runRoutePageWipe(overlayEl, { reducedMotion = false, onSwa
 
     tl.set(overlayEl, {
       display: 'flex',
+      transformPerspective: 1600,
       transformOrigin: 'left center',
-      rotateY: 0,
+      rotateY: 16,
       scaleX: 0,
-      opacity: 0.96,
+      opacity: 0,
     })
       .to(overlayEl, {
         scaleX: 1,
-        duration: 0.28,
-        ease: 'power2.inOut',
+        rotateY: 0,
+        opacity: 0.98,
+        duration: 0.52,
+        ease: 'power3.inOut',
       })
       .call(() => {
         if (!signal?.aborted) onSwap?.();
       })
       .to(overlayEl, {
-        rotateY: -92,
+        duration: 0.14,
+      })
+      .to(overlayEl, {
+        rotateY: -102,
         opacity: 0,
-        duration: 0.36,
-        ease: 'power3.out',
+        duration: 0.68,
+        ease: 'power2.inOut',
       });
   });
 }

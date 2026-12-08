@@ -10,8 +10,14 @@ export function Navbar({ isLightweight, onToggleMotion }) {
   return (
     <header className="site-header">
       <div className="site-header__bar">
-        <Link className="brand-mark" to="/">
-          {SITE_META.brand}
+        <Link className="brand-mark" to="/" aria-label={`${SITE_META.brand} — Home`}>
+          <img
+            src={`${import.meta.env.BASE_URL}ignitia-logo.png`}
+            alt={SITE_META.brand}
+            className="brand-mark__logo"
+            width="136"
+            height="54"
+          />
         </Link>
 
         <nav className="site-nav" aria-label="Primary navigation">

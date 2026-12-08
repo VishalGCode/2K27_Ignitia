@@ -34,8 +34,8 @@ export function Footer({ scrollTo }) {
             <div>
               <h3 className="site-footer__col-title">Colophon</h3>
               <p className="site-footer__col-copy">
-                {SITE_META.tagline} — Read from golden hour to starlight at {SITE_META.venue},{' '}
-                {SITE_META.city}.
+                {SITE_META.edition} — Opening assemblies, keynote talks, and sunlit showcases at{' '}
+                {SITE_META.venue} on {SITE_META.dates}.
               </p>
               <p className="site-footer__col-copy" style={{ marginTop: '10px' }}>
                 {SITE_META.email}
