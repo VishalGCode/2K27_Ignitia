@@ -5,7 +5,7 @@ const nodeBin = process.execPath;
 const viteBin = path.resolve('node_modules/vite/bin/vite.js');
 const serverEntry = path.resolve('server/index.js');
 
-const apiProc = spawn(nodeBin, [serverEntry], { stdio: 'inherit' });
+const apiProc = spawn(nodeBin, ['--env-file-if-exists=.env', serverEntry], { stdio: 'inherit' });
 const viteProc = spawn(nodeBin, [viteBin, '--port', '5173'], { stdio: 'inherit' });
 
 let shuttingDown = false;

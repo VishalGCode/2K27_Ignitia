@@ -58,12 +58,33 @@ export function openDatabase(dbPath = DEFAULT_DB_PATH) {
       quantity INTEGER NOT NULL DEFAULT 1,
       unit_price INTEGER NOT NULL,
       total_price INTEGER NOT NULL,
+      currency TEXT NOT NULL DEFAULT 'INR',
       buyer_name TEXT NOT NULL,
       buyer_email TEXT NOT NULL,
+      buyer_phone TEXT NOT NULL DEFAULT '',
+      razorpay_order_id TEXT,
+      razorpay_payment_id TEXT,
+      paid_at TEXT,
       status TEXT NOT NULL DEFAULT 'reserved',
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
   `);
+
+  // Safely migrate pre-existing merch_orders tables without dropping data
+  const merchCols = new Set(db.prepare(`PRAGMA table_info(merch_orders)`).all().map((c) => c.name));
+  const migrations = [
+    ['currency', `ALTER TABLE merch_orders ADD COLUMN currency TEXT NOT NULL DEFAULT 'INR'`],
+    ['buyer_phone', `ALTER TABLE merch_orders ADD COLUMN buyer_phone TEXT NOT NULL DEFAULT ''`],
+    ['razorpay_order_id', `ALTER TABLE merch_orders ADD COLUMN razorpay_order_id TEXT`],
+    ['razorpay_payment_id', `ALTER TABLE merch_orders ADD COLUMN razorpay_payment_id TEXT`],
+    ['paid_at', `ALTER TABLE merch_orders ADD COLUMN paid_at TEXT`],
+  ];
+  for (const [col, sql] of migrations) {
+    if (!merchCols.has(col)) {
+      db.exec(sql);
+    }
+  }
+  db.exec(`CREATE INDEX IF NOT EXISTS idx_merch_orders_rp_order_id ON merch_orders(razorpay_order_id);`);
 
   const insertRegStmt = db.prepare(`
     INSERT INTO registrations (pass_code, name, email, phone, track, organization, team_size, notes)
@@ -93,9 +114,47 @@ export function openDatabase(dbPath = DEFAULT_DB_PATH) {
   `);
 
   const insertMerchStmt = db.prepare(`
-    INSERT INTO merch_orders (order_code, item_id, item_name, size, quantity, unit_price, total_price, buyer_name, buyer_email)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-    RETURNING id, order_code, item_id, item_name, size, quantity, unit_price, total_price, buyer_name, buyer_email, status, created_at
+    INSERT INTO merch_orders (
+      order_code, item_id, item_name, size, quantity, unit_price, total_price,
+      currency, buyer_name, buyer_email, buyer_phone, status
+    )
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    RETURNING id, order_code, item_id, item_name, size, quantity, unit_price, total_price,
+      currency, buyer_name, buyer_email, buyer_phone, razorpay_order_id, razorpay_payment_id, paid_at, status, created_at
+  `);
+
+  const attachRpOrderStmt = db.prepare(`
+    UPDATE merch_orders
+    SET razorpay_order_id = ?
+    WHERE order_code = ?
+    RETURNING id, order_code, item_id, item_name, size, quantity, unit_price, total_price,
+      currency, buyer_name, buyer_email, buyer_phone, razorpay_order_id, razorpay_payment_id, paid_at, status, created_at
+  `);
+
+  const findMerchByCodeStmt = db.prepare(`
+    SELECT id, order_code, item_id, item_name, size, quantity, unit_price, total_price,
+      currency, buyer_name, buyer_email, buyer_phone, razorpay_order_id, razorpay_payment_id, paid_at, status, created_at
+    FROM merch_orders
+    WHERE order_code = ?
+    LIMIT 1
+  `);
+
+  const findMerchByRpOrderStmt = db.prepare(`
+    SELECT id, order_code, item_id, item_name, size, quantity, unit_price, total_price,
+      currency, buyer_name, buyer_email, buyer_phone, razorpay_order_id, razorpay_payment_id, paid_at, status, created_at
+    FROM merch_orders
+    WHERE razorpay_order_id = ?
+    LIMIT 1
+  `);
+
+  const markMerchPaidStmt = db.prepare(`
+    UPDATE merch_orders
+    SET status = 'paid',
+        razorpay_payment_id = ?,
+        paid_at = COALESCE(paid_at, datetime('now'))
+    WHERE razorpay_order_id = ?
+    RETURNING id, order_code, item_id, item_name, size, quantity, unit_price, total_price,
+      currency, buyer_name, buyer_email, buyer_phone, razorpay_order_id, razorpay_payment_id, paid_at, status, created_at
   `);
 
   const merchStatsStmt = db.prepare(`
@@ -147,7 +206,20 @@ export function openDatabase(dbPath = DEFAULT_DB_PATH) {
       };
     },
 
-    createMerchOrder({ orderCode, itemId, itemName, size, quantity, unitPrice, totalPrice, buyerName, buyerEmail }) {
+    createMerchOrder({
+      orderCode,
+      itemId,
+      itemName,
+      size,
+      quantity,
+      unitPrice,
+      totalPrice,
+      currency = 'INR',
+      buyerName,
+      buyerEmail,
+      buyerPhone = '',
+      status = 'reserved',
+    }) {
       const row = insertMerchStmt.get(
         orderCode,
         itemId,
@@ -156,23 +228,33 @@ export function openDatabase(dbPath = DEFAULT_DB_PATH) {
         quantity,
         unitPrice,
         totalPrice,
+        currency,
         buyerName,
-        buyerEmail.toLowerCase()
+        buyerEmail.toLowerCase(),
+        buyerPhone,
+        status
       );
-      return {
-        id: row.id,
-        orderCode: row.order_code,
-        itemId: row.item_id,
-        itemName: row.item_name,
-        size: row.size,
-        quantity: row.quantity,
-        unitPrice: row.unit_price,
-        totalPrice: row.total_price,
-        buyerName: row.buyer_name,
-        buyerEmail: row.buyer_email,
-        status: row.status,
-        createdAt: row.created_at,
-      };
+      return formatMerchOrder(row);
+    },
+
+    attachRazorpayOrderId(orderCode, razorpayOrderId) {
+      const row = attachRpOrderStmt.get(razorpayOrderId, orderCode);
+      return row ? formatMerchOrder(row) : null;
+    },
+
+    findMerchOrderByCode(orderCode) {
+      const row = findMerchByCodeStmt.get(orderCode);
+      return row ? formatMerchOrder(row) : null;
+    },
+
+    findMerchOrderByRazorpayOrderId(razorpayOrderId) {
+      const row = findMerchByRpOrderStmt.get(razorpayOrderId);
+      return row ? formatMerchOrder(row) : null;
+    },
+
+    markMerchOrderPaid(razorpayOrderId, razorpayPaymentId) {
+      const row = markMerchPaidStmt.get(razorpayPaymentId, razorpayOrderId);
+      return row ? formatMerchOrder(row) : null;
     },
 
     getMerchStats() {
@@ -195,6 +277,28 @@ function formatRegistration(row) {
     track: row.track,
     organization: row.organization,
     teamSize: row.team_size,
+    createdAt: row.created_at,
+  };
+}
+
+function formatMerchOrder(row) {
+  return {
+    id: row.id,
+    orderCode: row.order_code,
+    itemId: row.item_id,
+    itemName: row.item_name,
+    size: row.size,
+    quantity: row.quantity,
+    unitPrice: row.unit_price,
+    totalPrice: row.total_price,
+    currency: row.currency,
+    buyerName: row.buyer_name,
+    buyerEmail: row.buyer_email,
+    buyerPhone: row.buyer_phone,
+    razorpayOrderId: row.razorpay_order_id,
+    razorpayPaymentId: row.razorpay_payment_id,
+    paidAt: row.paid_at,
+    status: row.status,
     createdAt: row.created_at,
   };
 }

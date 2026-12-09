@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { MERCH_CONTENT, SITE_META } from '../data/content.js';
 import { apiRequest } from '../utils/api.js';
+import { loadRazorpayCheckout } from '../utils/razorpay.js';
 import { SplitHeading } from './SplitHeading.jsx';
 
 const PIECES = MERCH_CONTENT.items;
@@ -60,8 +61,11 @@ export function MerchCloset({ isLightweight = false }) {
   const [showReserveForm, setShowReserveForm] = useState(false);
   const [buyerName, setBuyerName] = useState('');
   const [buyerEmail, setBuyerEmail] = useState('');
+  const [buyerPhone, setBuyerPhone] = useState('');
+  const [pendingOrderCode, setPendingOrderCode] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [orderError, setOrderError] = useState('');
+  const [cancelledNotice, setCancelledNotice] = useState('');
   const [orderSuccess, setOrderSuccess] = useState(null);
   const [detailSizeMetrics, setDetailSizeMetrics] = useState({
     H: 460,
@@ -220,7 +224,9 @@ export function MerchCloset({ isLightweight = false }) {
   const resetDetailForm = useCallback(() => {
     setSelectedSize('');
     setShowReserveForm(false);
+    setPendingOrderCode('');
     setOrderError('');
+    setCancelledNotice('');
     setOrderSuccess(null);
   }, []);
 
@@ -551,22 +557,87 @@ export function MerchCloset({ isLightweight = false }) {
     if (!piece || !selectedSize) return;
     setSubmitting(true);
     setOrderError('');
+    setCancelledNotice('');
+
     try {
-      const data = await apiRequest('/api/merch/orders', {
+      const orderData = await apiRequest('/api/create-order', {
         method: 'POST',
-        body: JSON.stringify({
-          itemId: piece.id,
-          size: selectedSize,
-          quantity: 1,
-          name: buyerName,
-          email: buyerEmail,
-        }),
+        body: JSON.stringify(
+          pendingOrderCode
+            ? { orderCode: pendingOrderCode, currency: 'INR' }
+            : {
+                itemId: piece.id,
+                size: selectedSize,
+                quantity: 1,
+                name: buyerName,
+                email: buyerEmail,
+                phone: buyerPhone,
+                currency: 'INR',
+              }
+        ),
       });
-      setOrderSuccess(data.order);
-      setShowReserveForm(false);
+
+      if (orderData.internal_order_id) {
+        setPendingOrderCode(orderData.internal_order_id);
+      }
+
+      const RazorpayCheckout = await loadRazorpayCheckout();
+
+      const rzp = new RazorpayCheckout({
+        key: orderData.key_id,
+        amount: orderData.amount,
+        currency: orderData.currency,
+        order_id: orderData.order_id,
+        name: `${SITE_META.brand} · ${SITE_META.venue}`,
+        description: `${piece.name} (${selectedSize}) · ${SITE_META.dates}`,
+        prefill: {
+          name: buyerName.trim(),
+          email: buyerEmail.trim(),
+          contact: buyerPhone.trim(),
+        },
+        notes: {
+          order_id: orderData.internal_order_id || '',
+        },
+        theme: {
+          color: '#2b2326',
+        },
+        handler: async (paymentResponse) => {
+          try {
+            const verified = await apiRequest('/api/verify-payment', {
+              method: 'POST',
+              body: JSON.stringify({
+                razorpay_payment_id: paymentResponse.razorpay_payment_id,
+                razorpay_order_id: paymentResponse.razorpay_order_id,
+                razorpay_signature: paymentResponse.razorpay_signature,
+              }),
+            });
+            setOrderSuccess(verified.order);
+            setShowReserveForm(false);
+            setPendingOrderCode('');
+          } catch (verifyErr) {
+            setOrderError(verifyErr.message);
+          } finally {
+            setSubmitting(false);
+          }
+        },
+        modal: {
+          ondismiss: () => {
+            setSubmitting(false);
+            setCancelledNotice('Payment cancelled. You can retry whenever ready.');
+          },
+        },
+      });
+
+      rzp.on('payment.failed', (failureResponse) => {
+        setSubmitting(false);
+        setOrderError(
+          failureResponse?.error?.description || 'Payment failed. Please check your details and try again.'
+        );
+      });
+
+      rzp.open();
     } catch (err) {
-      setOrderError(err.message);
-    } finally {
+      setOrderError(err.message || 'Unable to start Razorpay checkout.');
       setSubmitting(false);
     }
   };
@@ -647,7 +718,9 @@ export function MerchCloset({ isLightweight = false }) {
                   aria-label={isSoldOut ? `${s}, sold out` : s}
                   onClick={() => {
                     setSelectedSize(s);
+                    setPendingOrderCode('');
                     setOrderError('');
+                    setCancelledNotice('');
                   }}
                 >
                   {s}
@@ -679,13 +752,24 @@ export function MerchCloset({ isLightweight = false }) {
             </div>
           )}
 
+          {cancelledNotice && !orderError && (
+            <div className="confirmation-box" role="status" style={{ marginBottom: '14px' }}>
+              {cancelledNotice}
+            </div>
+          )}
+
           {orderSuccess ? (
             <div className="confirmation-box" role="status">
-              <span className="eyebrow">Reserved · {orderSuccess.orderCode}</span>
+              <span className="eyebrow">Paid · {orderSuccess.orderCode}</span>
               <p style={{ marginTop: '8px', fontSize: '0.92rem' }}>
-                <strong>{orderSuccess.itemName}</strong> (Size {orderSuccess.size}) confirmed for{' '}
+                <strong>{orderSuccess.itemName}</strong> (Size {orderSuccess.size}) paid &amp; confirmed for{' '}
                 {orderSuccess.buyerName}. Collect at {SITE_META.venue} on {SITE_META.dates}.
               </p>
+              {orderSuccess.razorpayPaymentId && (
+                <p style={{ marginTop: '6px', fontSize: '0.8rem', color: 'var(--wr-muted)' }}>
+                  Payment ID: {orderSuccess.razorpayPaymentId}
+                </p>
+              )}
             </div>
           ) : showReserveForm ? (
             <form className="wr-reserve-form" onSubmit={handleReserveSubmit}>
@@ -693,7 +777,10 @@ export function MerchCloset({ isLightweight = false }) {
                 type="text"
                 required
                 value={buyerName}
-                onChange={(e) => setBuyerName(e.target.value)}
+                onChange={(e) => {
+                  setBuyerName(e.target.value);
+                  setPendingOrderCode('');
+                }}
                 placeholder="Your full name"
                 aria-label="Full Name"
               />
@@ -701,12 +788,31 @@ export function MerchCloset({ isLightweight = false }) {
                 type="email"
                 required
                 value={buyerEmail}
-                onChange={(e) => setBuyerEmail(e.target.value)}
+                onChange={(e) => {
+                  setBuyerEmail(e.target.value);
+                  setPendingOrderCode('');
+                }}
                 placeholder="you@example.com"
                 aria-label="Email Address"
               />
+              <input
+                type="tel"
+                value={buyerPhone}
+                onChange={(e) => {
+                  setBuyerPhone(e.target.value);
+                  setPendingOrderCode('');
+                }}
+                placeholder="Phone (optional, e.g. +91 98765 43210)"
+                aria-label="Phone Number"
+              />
               <button className="wr-add" type="submit" disabled={submitting}>
-                <span>{submitting ? 'Reserving…' : `Confirm Size ${selectedSize}`}</span>
+                <span>
+                  {submitting
+                    ? 'Processing Payment…'
+                    : pendingOrderCode
+                      ? `Retry Payment · Size ${selectedSize}`
+                      : `Pay & Reserve Size ${selectedSize}`}
+                </span>
                 <span className="wr-add-end">
                   <span>₹{openPiece.price}</span>
                   <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
